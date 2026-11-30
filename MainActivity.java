@@ -21,6 +21,8 @@ public class MainActivity extends Activity {
     private EditText teamBox;
     private EditText intervalBox;
     private TextView status;
+    private TextView licStatus;
+    private EditText codeBox;
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
@@ -96,6 +98,33 @@ public class MainActivity extends Activity {
         });
         root.addView(test);
 
+        TextView lt = new TextView(this);
+        lt.setText("\nالاشتراك / Activation");
+        lt.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(lt);
+        licStatus = new TextView(this);
+        root.addView(licStatus);
+        codeBox = new EditText(this);
+        codeBox.setHint("XXXX-XXXX-XXXX");
+        codeBox.setSingleLine(true);
+        codeBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        root.addView(codeBox);
+        Button act = new Button(this);
+        act.setText("تفعيل الكود");
+        act.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                final String raw = codeBox.getText().toString();
+                licStatus.setText("جاري التحقق...");
+                new Thread(new Runnable() { public void run() {
+                    final String err = License.activate(MainActivity.this, raw);
+                    runOnUiThread(new Runnable() { public void run() {
+                        if (err != null) { licStatus.setText(err); } else { codeBox.setText(""); refresh(); }
+                    } });
+                } }).start();
+            }
+        });
+        root.addView(act);
+
         status = new TextView(this);
         status.setPadding(0, dp(16), 0, 0);
         root.addView(status);
@@ -132,6 +161,7 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
+        licStatus.setText(License.statusText(this));
         SharedPreferences sp = getSharedPreferences("cfg", Context.MODE_PRIVATE);
         status.setText(sp.getBoolean("on", false) ? "Status: watching \"" + sp.getString("team", "") + "\"\n" + sp.getString("last", "") : "Status: stopped");
     }

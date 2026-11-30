@@ -175,7 +175,17 @@ public class WatchService extends Service {
                 if (diff.length() > 0) alerts.add("CHANGED (" + diff.toString().trim() + "): " + describe(m));
             }
         }
-        for (String a : alerts) notifyAlert(this, "Tazkarti: match update", a);
+        License.sync(this);
+        for (String a : alerts) {
+            if (License.canRing(this)) {
+                notifyAlert(this, "Tazkarti: match update", a);
+                if (!License.licensed(this)) License.markTrialEnded(this);
+            } else {
+                notifyAlert(this, "صافرة: فيه تنبيه جديد", "التجربة خلصت. فعّل كود الاشتراك من التطبيق عشان التنبيهات تفضل ترن.");
+                break;
+            }
+        }
+        if (!alerts.isEmpty()) License.sync(this);
         sp.edit().putString("snapshot", fresh.toString())
             .putString("last", "Last check " + now() + ", tracking " + tracked + " match(es)").apply();
     }
