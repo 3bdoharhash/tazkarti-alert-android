@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة صافرة</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:#0f1419;color:#e7ecf0}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#1b2530;position:sticky;top:0}
+h1{font-size:18px;margin:0}
+main{max-width:980px;margin:0 auto;padding:16px}
+section{background:#1b2530;border-radius:10px;padding:14px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+button{background:#e53935;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}
+button.sec{background:#344556}
+button.sm{padding:4px 10px;font-size:12px}
+input,select{background:#0f1419;color:#e7ecf0;border:1px solid #344556;border-radius:8px;padding:8px;font-size:14px}
+label{display:inline-block;margin:0 0 8px 12px;font-size:13px;color:#9fb0c0}
+label input,label select{display:block;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid #2a3846;vertical-align:top}
+th{color:#9fb0c0;font-weight:600}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
+.ok{background:#1f6f3a}.warn{background:#8a6d1c}.bad{background:#8a2a2a}.mute{background:#3a4856}
+code{font-family:ui-monospace,Consolas,monospace;direction:ltr;unicode-bidi:embed;font-size:14px;letter-spacing:1px}
+#login{text-align:center;padding:60px 16px}
+.hide{display:none}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.stat{background:#0f1419;border-radius:8px;padding:8px 14px}
+.stat b{display:block;font-size:20px}
+#newcodes{white-space:pre;direction:ltr;text-align:left;background:#0f1419;border-radius:8px;padding:10px;margin-top:10px;font-family:ui-monospace,Consolas,monospace}
+.scroll{overflow-x:auto}
+#err{color:#ff8a80;margin:8px 0}
+</style>
+</head>
+<body>
+<header><h1>لوحة صافرة</h1><div><span id="who"></span> <button class="sec sm hide" id="out">خروج</button></div></header>
+<main>
+<div id="login">
+  <p>سجّل دخول بحساب الأدمن</p>
+  <button id="in">دخول بحساب Google</button>
+  <div id="err"></div>
+</div>
+<div id="app" class="hide">
+<section>
+  <h2>إنشاء أكواد</h2>
+  <label>النوع<select id="type"><option value="half">نص موسم (20 ج)</option><option value="full">موسم كامل (30 ج)</option></select></label>
+  <label>صالح لحد تاريخ<input type="date" id="exp"></label>
+  <label>العدد<input type="number" id="qty" value="1" min="1" max="50" style="width:80px"></label>
+  <label>ملاحظة (اسم العميل)<input type="text" id="note" maxlength="40"></label>
+  <div><button id="gen">إنشاء</button></div>
+  <div id="newcodes" class="hide"></div>
+</section>
+<section>
+  <h2>الأكواد</h2>
+  <div class="scroll"><table><thead><tr><th>الكود</th><th>النوع</th><th>الحالة</th><th>ينتهي</th><th>ملاحظة</th><th>اتفعّل على</th><th></th></tr></thead><tbody id="codes"></tbody></table></div>
+</section>
+<section>
+  <h2>الأجهزة</h2>
+  <div class="stats" id="stats"></div>
+  <div class="scroll"><table><thead><tr><th>الجهاز</th><th>الموديل</th><th>النسخة</th><th>الحالة</th><th>أول ظهور</th><th>آخر ظهور</th><th>أول تنبيه</th></tr></thead><tbody id="devs"></tbody></table></div>
+</section>
+</div>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getDatabase,ref,get,set,update,remove} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+const cfg={apiKey:"AIzaSyDe9ZB6Jy24v1Kl7sCV1EWzFfvPCXLcEUE",authDomain:"safara-alert.firebaseapp.com",databaseURL:"https://safara-alert-default-rtdb.europe-west1.firebasedatabase.app",projectId:"safara-alert",appId:"1:887112118231:web:0c57558845bad1bdaf2592"};
+const ADMIN="appsofara@gmail.com";
+const app=initializeApp(cfg),auth=getAuth(app),db=getDatabase(app);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=t=>t?new Date(t).toLocaleString("ar-EG",{dateStyle:"short",timeStyle:"short"}):"-";
+const fmtD=t=>t?new Date(t).toLocaleDateString("ar-EG"):"-";
+const ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function genCode(){const a=new Uint8Array(12);crypto.getRandomValues(a);let s="";for(const b of a)s+=ALPHA[b%ALPHA.length];return s}
+const pretty=c=>c.replace(/(.{4})(?=.)/g,"$1-");
+$("in").onclick=async()=>{$("err").textContent="";try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$("err").textContent=e.message}};
+$("out").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,u=>{
+  if(u&&u.email===ADMIN&&u.emailVerified){$("login").classList.add("hide");$("app").classList.remove("hide");$("out").classList.remove("hide");$("who").textContent=u.email;loadAll()}
+  else{$("app").classList.add("hide");$("login").classList.remove("hide");$("out").classList.toggle("hide",!u);$("who").textContent=u?u.email:"";if(u)$("err").textContent="الحساب ده مش أدمن"}
+});
+const d=new Date();d.setMonth(d.getMonth()+6);$("exp").value=d.toISOString().slice(0,10);
+$("gen").onclick=async()=>{
+  const type=$("type").value,qty=Math.max(1,Math.min(50,+$("qty").value||1)),note=$("note").value.trim();
+  const e=new Date($("exp").value+"T23:59:59");if(isNaN(e)||e<new Date()){alert("اختار تاريخ انتهاء في المستقبل");return}
+  const out=[];
+  for(let i=0;i<qty;i++){const c=genCode();await set(ref(db,"codes/"+c),{type,expiresAt:e.getTime(),revoked:false,label:note,createdAt:Date.now()});out.push(pretty(c))}
+  const box=$("newcodes");box.classList.remove("hide");box.textContent=out.join("\n");loadAll()
+};
+let codes={},devs={};
+async function loadAll(){
+  const [c,v]=await Promise.all([get(ref(db,"codes")),get(ref(db,"devices"))]);
+  codes=c.val()||{};devs=v.val()||{};render()
+}
+function codeStatus(c){const n=Date.now();if(c.revoked)return["ملغي","bad"];if(c.expiresAt<n)return["منتهي","mute"];if(c.usedBy)return["مستخدم","ok"];return["جديد","warn"]}
+function render(){
+  const rows=Object.entries(codes).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0));
+  $("codes").innerHTML=rows.map(([k,c])=>{const[s,cl]=codeStatus(c);return`<tr><td><code>${esc(pretty(k))}</code></td><td>${c.type==="full"?"موسم كامل":"نص موسم"}</td><td><span class="tag ${cl}">${s}</span></td><td>${fmtD(c.expiresAt)}</td><td>${esc(c.label)}</td><td>${c.usedBy?esc(String(c.usedBy).slice(0,8))+" "+fmt(c.usedAt):"-"}</td><td><button class="sm sec" data-r="${k}">${c.revoked?"رجّع":"إلغاء"}</button> <button class="sm sec" data-x="${k}">مسح</button> ${c.usedBy?`<button class="sm sec" data-f="${k}">فكّ الربط</button>`:""}</td></tr>`}).join("")||"<tr><td colspan=7>مفيش أكواد</td></tr>";
+  const now=Date.now(),act=[];let paid=0,trial=0,ended=0,live=0;
+  const list=Object.entries(devs).sort((a,b)=>(b[1].lastSeen||0)-(a[1].lastSeen||0));
+  const st=x=>{const c=x.code&&codes[x.code];if(c&&!c.revoked&&c.expiresAt>now)return["مشترك","ok"];if(c&&(c.revoked||c.expiresAt<=now))return["اشتراك انتهى","bad"];if(x.trialEnded)return["التجربة خلصت","warn"];return["تجربة","mute"]};
+  for(const[,x]of list){const s=st(x)[0];if(s==="مشترك")paid++;else if(s==="تجربة")trial++;else ended++;if(now-(x.lastSeen||0)<36e5)live++}
+  $("stats").innerHTML=`<div class="stat"><b>${list.length}</b>كل الأجهزة</div><div class="stat"><b>${live}</b>نشط آخر ساعة</div><div class="stat"><b>${paid}</b>مشترك</div><div class="stat"><b>${trial}</b>تجربة</div><div class="stat"><b>${ended}</b>محتاج كود</div>`;
+  $("devs").innerHTML=list.map(([k,x])=>{const[s,cl]=st(x);return`<tr><td><code>${esc(k.slice(0,8))}</code></td><td>${esc(x.model)}</td><td>${esc(x.ver)}</td><td><span class="tag ${cl}">${s}</span></td><td>${fmt(x.firstSeen)}</td><td>${fmt(x.lastSeen)}</td><td>${fmt(x.firstAlertAt)}</td></tr>`}).join("")||"<tr><td colspan=7>مفيش أجهزة لسه</td></tr>"
+}
+document.addEventListener("click",async e=>{
+  const t=e.target;
+  if(t.dataset.r){const k=t.dataset.r;await update(ref(db,"codes/"+k),{revoked:!codes[k].revoked});loadAll()}
+  if(t.dataset.x){if(confirm("مسح الكود نهائي؟")){await remove(ref(db,"codes/"+t.dataset.x));loadAll()}}
+  if(t.dataset.f){const k=t.dataset.f;if(confirm("فك ربط الكود من الجهاز؟")){await update(ref(db,"codes/"+k),{usedBy:null,usedAt:null});loadAll()}}
+});
+setInterval(()=>{if(auth.currentUser&&document.visibilityState==="visible")loadAll()},60000);
+</script>
+</body>
+</html>
