@@ -40,7 +40,7 @@ public class WatchService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         makeChannels(this);
-        Notification.Builder nb = base(CH_SVC).setContentTitle("Tazkarti Alert")
+        Notification.Builder nb = base(CH_SVC).setContentTitle("صافرة")
             .setContentText("Watching the public match list").setOngoing(true);
         startForeground(1, nb.build());
         if (!running) {

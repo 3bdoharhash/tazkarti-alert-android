@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(20), dp(24), dp(20), dp(24));
 
         TextView title = new TextView(this);
-        title.setText("Tazkarti Alert");
+        title.setText("صافرة");
         title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(title);

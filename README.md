@@ -1,4 +1,4 @@
-# Tazkarti Alert (Android)
+# صافرة (Tazkarti Alert), Android
 
 A small Android app that watches Tazkarti's public match list and rings an alarm-style notification when a match for your team appears or changes. It only alerts. It does not book tickets.
 
