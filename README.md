@@ -6,8 +6,9 @@ A small Android app that watches Tazkarti's public match list and rings an alarm
 - Every few minutes (default 180 s, minimum 120 s) it downloads `https://tazkarti.com/data/matches-list-json.json`, the same public file the Tazkarti site loads.
 - It compares each match for your team (Al Ahly, Zamalek, any name you type, or all teams) with the last check.
 - It rings with the alarm sound and vibrates when a new match appears or any field of a tracked match changes.
-- Tapping the notification opens tazkarti.com.
-- No Tazkarti login or account. The only data sent besides the request to tazkarti.com is the licensing data described below (v3).
+- Tapping the notification opens the alert screen, with a button to open tazkarti.com.
+- No Tazkarti login or account, no ads.
+- Trial and activation codes use a small free Firebase database. It receives only: a hashed device id (SHA-256 of Android ID, truncated), phone model, app version, last-seen time, trial status and the activation code you typed.
 
 ## Honest limits
 - Tazkarti does not publish the ticket sale time. This app cannot know it ahead. It alerts as early as the public file shows a change, which may or may not be before tickets show on the site.
@@ -16,15 +17,14 @@ A small Android app that watches Tazkarti's public match list and rings an alarm
 - Phones that kill background apps (Xiaomi, Oppo, Huawei and others) may stop it. Allow notifications and set the app battery mode to Unrestricted.
 - Tested here: it builds, the APK is signed and verified, and the team matching and parsing were checked against the live file. It was not run on a real phone by the author, so please report problems.
 
+## Subscription checks (v4) and what they cannot do
+- One free trial alert per device, then an activation code. The Firebase rules block resetting the trial flag, deleting device records, and claiming revoked or expired codes.
+- The app checks its own signing certificate, uses server time (HTTP Date header) and detects clock rollback. A license needs a server check at least every 3 days.
+- Release builds are shrunk and obfuscated with R8 (`proguard-rules.pro`).
+- Not closable without a paid backend: this source is public, so a technical person can edit the APK, re-sign it and remove the checks. A factory reset or another phone gets a new trial. The free database cannot verify that a request comes from the genuine app. Anyone can create junk device records (size-limited).
+
 ## Install (sideload)
-`TazkartiAlert.apk` is signed with a personal key, not from Google Play. Android and Play Protect will warn about installing from an unknown source. Allow it only if you trust this repo. You can read all the code here (3 small Java files) or build it yourself with `build.sh`.
+`TazkartiAlert.apk` is signed with a personal key, not from Google Play. Android and Play Protect will warn about installing from an unknown source. Allow it only if you trust this repo. You can read all the code here (a few small Java files) or build it yourself with `build.sh`.
 
 ## Be gentle
 Do not lower the interval below 2 minutes. The app enforces that minimum.
-
-## Trial and activation codes (v3)
-
-- Free trial until the first real alert. After that the app needs an activation code (half season or full season). Each code has its own expiry date.
-- Codes and devices live in a Firebase Realtime Database. The admin dashboard is at https://3bdoharhash.github.io/tazkarti-alert-android/ (Google sign-in, admin account only).
-- The app sends a random device id, phone model, app version and last-seen time to that database. Nothing else.
-- Honest limits: the source is open and the app runs on the user phone, so a determined person can remove the check. Codes only stop casual sharing. The alert is only as early as Tazkarti public match list changes.

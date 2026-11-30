@@ -41,7 +41,7 @@ public class WatchService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         makeChannels(this);
         Notification.Builder nb = base(CH_SVC).setContentTitle("صافرة")
-            .setContentText("Watching the public match list").setOngoing(true);
+            .setContentText("بيراقب قايمة المباريات").setOngoing(true);
         startForeground(1, nb.build());
         if (!running) {
             running = true;
@@ -69,13 +69,13 @@ public class WatchService extends Service {
     static void makeChannels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        NotificationChannel a = new NotificationChannel(CH_ALERT, "Ticket alerts", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel a = new NotificationChannel(CH_ALERT, "تنبيهات التذاكر", NotificationManager.IMPORTANCE_HIGH);
         Uri snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         a.setSound(snd, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         a.enableVibration(true);
         a.setVibrationPattern(new long[]{0, 600, 300, 600, 300, 900});
         nm.createNotificationChannel(a);
-        NotificationChannel s = new NotificationChannel(CH_SVC, "Background watcher", NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel s = new NotificationChannel(CH_SVC, "المراقبة في الخلفية", NotificationManager.IMPORTANCE_LOW);
         nm.createNotificationChannel(s);
     }
 
@@ -89,8 +89,11 @@ public class WatchService extends Service {
             b.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)).setVibrate(new long[]{0, 600, 300, 600});
             b.setPriority(Notification.PRIORITY_MAX);
         }
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("https://tazkarti.com"));
-        b.setContentIntent(PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE));
+        Intent open = new Intent(c, AlertActivity.class);
+        open.putExtra("text", text);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int rc = (int) (System.currentTimeMillis() % 100000) + 100;
+        b.setContentIntent(PendingIntent.getActivity(c, rc, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         nm.notify((int) (System.currentTimeMillis() % 100000) + 10, b.build());
     }
 
@@ -178,8 +181,8 @@ public class WatchService extends Service {
         License.sync(this);
         for (String a : alerts) {
             if (License.canRing(this)) {
-                notifyAlert(this, "Tazkarti: match update", a);
-                if (!License.licensed(this)) License.markTrialEnded(this);
+                if (!License.licensed(this)) License.consumeTrial(this);
+                notifyAlert(this, "صافرة: تحديث في المباريات", a);
             } else {
                 notifyAlert(this, "صافرة: فيه تنبيه جديد", "التجربة خلصت. فعّل كود الاشتراك من التطبيق عشان التنبيهات تفضل ترن.");
                 break;
